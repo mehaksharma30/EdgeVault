@@ -43,7 +43,8 @@ jobs:
       - run: terraform -chdir=infrastructure/terraform init -backend=false
       - run: terraform -chdir=infrastructure/terraform validate
       - run: docker run --rm -v "$PWD/kubernetes:/manifests:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /manifests/edgevault.yaml
-      - run: docker compose --env-file .env.example config --quiet
+      - run: python3 scripts/bootstrap.py
+      - run: docker compose config --quiet
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
