@@ -1,0 +1,297 @@
+{
+  "fixture_bytes": 65536,
+  "sha256": "43ef688ef696493a898b13802012dcfecb570a398fe81325ca45468ac8696e76",
+  "started": "2026-12-22T02:01:17.668724+00:00",
+  "100": {
+    "success": 100,
+    "failed": 0,
+    "errors": {},
+    "seconds": 0.035201665945351124,
+    "rps": 2840.774642746884,
+    "bytes_per_sec": 186173006.9870598,
+    "latency_ms": {
+      "p50": 32.50058414414525,
+      "p95": 34.450875129550695,
+      "p99": 34.77341705001891
+    },
+    "target": 100,
+    "simultaneous": 100,
+    "server_active": [
+      34,
+      33,
+      33
+    ],
+    "with_setup_seconds": 0.23732095793820918,
+    "edge_cpu_seconds": 0.262713,
+    "edge_sample_seconds": 0.41046970803290606,
+    "edge_memory_bytes": [
+      36569088,
+      57905152,
+      75309056
+    ]
+  },
+  "300": {
+    "success": 300,
+    "failed": 0,
+    "errors": {},
+    "seconds": 0.08629154204390943,
+    "rps": 3476.5863825604724,
+    "bytes_per_sec": 227841565.16748312,
+    "latency_ms": {
+      "p50": 67.89891608059406,
+      "p95": 81.00258302874863,
+      "p99": 83.157500019297
+    },
+    "target": 300,
+    "simultaneous": 300,
+    "server_active": [
+      100,
+      100,
+      100
+    ],
+    "with_setup_seconds": 0.5240903340745717,
+    "edge_cpu_seconds": 0.596851,
+    "edge_sample_seconds": 0.6827098329085857,
+    "edge_memory_bytes": [
+      74080256,
+      123686912,
+      127311872
+    ]
+  },
+  "500": {
+    "success": 500,
+    "failed": 0,
+    "errors": {},
+    "seconds": 0.14520462485961616,
+    "rps": 3443.4164923011235,
+    "bytes_per_sec": 225667743.23944643,
+    "latency_ms": {
+      "p50": 114.04295801185071,
+      "p95": 135.89508295990527,
+      "p99": 138.9653750229627
+    },
+    "target": 500,
+    "simultaneous": 500,
+    "server_active": [
+      167,
+      167,
+      166
+    ],
+    "with_setup_seconds": 0.8228448329027742,
+    "edge_cpu_seconds": 0.920701,
+    "edge_sample_seconds": 0.9842092918697745,
+    "edge_memory_bytes": [
+      127512576,
+      202821632,
+      147103744
+    ]
+  },
+  "1000": {
+    "success": 1000,
+    "failed": 0,
+    "errors": {},
+    "seconds": 0.29396849987097085,
+    "rps": 3401.725016248073,
+    "bytes_per_sec": 222935450.66483372,
+    "latency_ms": {
+      "p50": 210.72450000792742,
+      "p95": 277.7839999180287,
+      "p99": 283.6569577921182
+    },
+    "target": 1000,
+    "simultaneous": 1000,
+    "server_active": [
+      334,
+      333,
+      333
+    ],
+    "with_setup_seconds": 1.6043479999061674,
+    "edge_cpu_seconds": 1.73464,
+    "edge_sample_seconds": 1.7880020420998335,
+    "edge_memory_bytes": [
+      147820544,
+      329846784,
+      298455040
+    ]
+  },
+  "cache": {
+    "cold_inventory_ms": [
+      2.6938749942928553,
+      2.6730408426374197,
+      2.583166817203164,
+      2.6163330767303705,
+      2.624124987050891,
+      2.605249872431159,
+      2.6586249005049467,
+      2.909249858930707,
+      2.6400419883430004,
+      2.8541660867631435,
+      2.742874901741743,
+      2.674833172932267
+    ],
+    "warm_inventory_ms": [
+      1.1484590359032154,
+      1.051959116011858,
+      0.9457080159336329,
+      1.0115830227732658,
+      0.9633328299969435,
+      0.8664170745760202,
+      0.912124989554286,
+      0.9115419816225767,
+      0.8910831529647112,
+      0.7867079693824053,
+      0.8569590281695127,
+      0.8722501806914806
+    ]
+  },
+  "configuration": {
+    "success": 1122,
+    "failed": 0,
+    "errors": {},
+    "seconds": 9.84260420803912,
+    "rps": 113.99422107043446,
+    "bytes_per_sec": 7470725.272071993,
+    "latency_ms": {
+      "p50": 11.48695801384747,
+      "p95": 13.558999868109822,
+      "p99": 15.003332868218422
+    },
+    "clients": 6,
+    "success_during_action": 996,
+    "served_fingerprints": {
+      "e2ed33b4d5dc058937ef35ad550945e36c574874a676250e20fa311adb0e6a9e": 1122
+    },
+    "evidence": {
+      "baseline": [
+        3,
+        3,
+        3
+      ],
+      "canary": 5,
+      "promoted": 3,
+      "restored": [
+        3,
+        3,
+        3
+      ]
+    }
+  },
+  "rotation": {
+    "success": 1136,
+    "failed": 0,
+    "errors": {},
+    "seconds": 9.452090417034924,
+    "rps": 120.18505429789973,
+    "bytes_per_sec": 7876447.718467156,
+    "latency_ms": {
+      "p50": 8.312500081956387,
+      "p95": 13.312499970197678,
+      "p99": 15.499042114242911
+    },
+    "clients": 6,
+    "success_during_action": 1002,
+    "served_fingerprints": {
+      "620019b71ef1649029c1e15cdf0d809cedc9f1f5719e8a60bcdceec099b9dd1e": 707,
+      "63f4baacb6905fa0796959860c22fba3371663c8637adfe2d0611a9d78e44022": 281,
+      "70a7868d0264a75474a576a73d29833c0400659c79a9edc3413b66f836efa223": 114,
+      "3b548c3fe10d62ca73caf568d78fe2783c9a49fc01afdc9f05b249a44bb99989": 34
+    },
+    "evidence": {
+      "old": {
+        "edge-node-1": "620019b71ef1649029c1e15cdf0d809cedc9f1f5719e8a60bcdceec099b9dd1e",
+        "edge-node-2": "620019b71ef1649029c1e15cdf0d809cedc9f1f5719e8a60bcdceec099b9dd1e",
+        "edge-node-3": "620019b71ef1649029c1e15cdf0d809cedc9f1f5719e8a60bcdceec099b9dd1e"
+      },
+      "new": {
+        "edge-node-1": "63f4baacb6905fa0796959860c22fba3371663c8637adfe2d0611a9d78e44022",
+        "edge-node-2": "70a7868d0264a75474a576a73d29833c0400659c79a9edc3413b66f836efa223",
+        "edge-node-3": "3b548c3fe10d62ca73caf568d78fe2783c9a49fc01afdc9f05b249a44bb99989"
+      },
+      "version": 5
+    }
+  },
+  "repair": {
+    "success": 1326,
+    "failed": 0,
+    "errors": {},
+    "seconds": 11.233704417012632,
+    "rps": 118.03764375283625,
+    "bytes_per_sec": 7735715.020985876,
+    "latency_ms": {
+      "p50": 9.561707964166999,
+      "p95": 13.505582930520177,
+      "p99": 15.198499895632267
+    },
+    "clients": 6,
+    "success_during_action": 1194,
+    "served_fingerprints": {
+      "e2ed33b4d5dc058937ef35ad550945e36c574874a676250e20fa311adb0e6a9e": 1326
+    },
+    "evidence": {
+      "verified_sha256": "43ef688ef696493a898b13802012dcfecb570a398fe81325ca45468ac8696e76"
+    }
+  },
+  "redis": {
+    "success": 516,
+    "failed": 0,
+    "errors": {},
+    "seconds": 4.55506099993363,
+    "rps": 113.28059053600344,
+    "bytes_per_sec": 7423956.781367522,
+    "latency_ms": {
+      "p50": 11.587042128667235,
+      "p95": 14.067041920498013,
+      "p99": 16.51487499475479
+    },
+    "clients": 6,
+    "success_during_action": 384,
+    "served_fingerprints": {
+      "e2ed33b4d5dc058937ef35ad550945e36c574874a676250e20fa311adb0e6a9e": 516
+    },
+    "evidence": {
+      "stopped_and_restarted": "redis"
+    }
+  },
+  "control": {
+    "success": 602,
+    "failed": 0,
+    "errors": {},
+    "seconds": 5.286410334054381,
+    "rps": 113.87689603321044,
+    "bytes_per_sec": 7463036.25843248,
+    "latency_ms": {
+      "p50": 11.396042071282864,
+      "p95": 14.155250042676926,
+      "p99": 15.132165979593992
+    },
+    "clients": 6,
+    "success_during_action": 474,
+    "served_fingerprints": {
+      "e2ed33b4d5dc058937ef35ad550945e36c574874a676250e20fa311adb0e6a9e": 602
+    },
+    "evidence": {
+      "stopped_and_restarted": "control-plane"
+    }
+  },
+  "failover": {
+    "success": 762,
+    "failed": 0,
+    "errors": {},
+    "seconds": 6.663882415974513,
+    "rps": 114.34775592278613,
+    "bytes_per_sec": 7493894.532155712,
+    "latency_ms": {
+      "p50": 11.330500012263656,
+      "p95": 14.470957918092608,
+      "p99": 18.527792068198323
+    },
+    "clients": 6,
+    "success_during_action": 630,
+    "served_fingerprints": {
+      "e2ed33b4d5dc058937ef35ad550945e36c574874a676250e20fa311adb0e6a9e": 762
+    },
+    "evidence": {
+      "stopped_and_restarted": "edge-node-1"
+    }
+  }
+}

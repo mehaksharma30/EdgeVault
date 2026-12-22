@@ -1,0 +1,61 @@
+name: quality
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/edge-node } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: rustfmt, clippy }
+      - run: cargo fmt --check
+      - run: cargo clippy -- -D warnings
+      - run: cargo test
+      - run: cargo build --release
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r services/control-plane/requirements.txt pytest ruff "moto[server]>=5.1,<6"
+      - run: ruff check services tests scripts clients
+      - run: PYTHONPATH=services/control-plane pytest -q tests/control_plane
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: dashboard } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: dashboard/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm audit --omit=dev --audit-level=high
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: '1.10.5' }
+      - run: terraform -chdir=infrastructure/terraform fmt -check
+      - run: terraform -chdir=infrastructure/terraform init -backend=false
+      - run: terraform -chdir=infrastructure/terraform validate
+      - run: docker run --rm -v "$PWD/kubernetes:/manifests:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /manifests/edgevault.yaml
+      - run: docker compose --env-file .env.example config --quiet
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install cryptography==51.0.1 playwright
+      - run: python scripts/bootstrap.py
+      - run: docker compose up -d --build --wait
+      - run: docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+      - run: python scripts/exercise.py smoke
+      - run: python scripts/console_test.py
+      - if: always()
+        run: docker compose down --timeout 5

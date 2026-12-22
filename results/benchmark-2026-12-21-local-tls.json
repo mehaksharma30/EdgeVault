@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-21",
+  "environment": {
+    "os": "macOS 26.6.2 arm64",
+    "rust": "1.100.1",
+    "python": "3.12.8",
+    "hardware": "CPU and memory details unavailable to the restricted execution environment"
+  },
+  "scenario": {
+    "transport": "TLS with an ephemeral self-signed localhost certificate",
+    "node_count": 1,
+    "file_bytes": 65536,
+    "clients": 10,
+    "requests": 20,
+    "storage": "temporary local filesystem"
+  },
+  "result": {
+    "successful": 20,
+    "failed": 0,
+    "elapsed_seconds": 0.057181958109140396,
+    "requests_per_second": 349.7606703468773,
+    "bytes_transferred": 1310720,
+    "throughput_bytes_per_second": 22921915.29185295,
+    "latency_ms": {
+      "p50": 15.127707971259952,
+      "p95": 40.28920806013048,
+      "p99": 40.29066697694361,
+      "mean": 26.296681142412126
+    }
+  },
+  "limitations": [
+    "Single local edge node only; this is not a distributed-fleet benchmark.",
+    "Debug Rust build; do not compare with release-mode figures.",
+    "Ephemeral self-signed TLS certificate; no mTLS or public CA.",
+    "No system resource telemetry was captured."
+  ]
+}

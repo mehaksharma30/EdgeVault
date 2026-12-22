@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-edgevault}
+      POSTGRES_USER: ${POSTGRES_USER:-edgevault}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [postgres-data:/var/lib/postgresql/data, ./services/control-plane/migrations:/docker-entrypoint-initdb.d:ro]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"], interval: 5s, timeout: 3s, retries: 10 }
+    deploy: { resources: { limits: { memory: 512M } } }
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    volumes: [redis-data:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+  control-plane:
+    user: "${LOCAL_UID:-10001}"
+    build: ./services/control-plane
+    env_file: .env
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [./edge-certificates/ca.crt:/certs/ca.crt:ro, ./edge-certificates/staging:/certs/staging]
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"], interval: 10s, timeout: 3s, retries: 5 }
+    deploy: { resources: { limits: { memory: 768M } } }
+  edge-node-1: &edge
+    user: "${LOCAL_UID:-10001}"
+    build: ./services/edge-node
+    environment: { EDGEVAULT_LISTEN: "0.0.0.0:7100", EDGEVAULT_METRICS_LISTEN: "0.0.0.0:9100", EDGEVAULT_STORAGE_ROOT: /data, EDGEVAULT_TLS_CERT: /certs/edge-node-1.crt, EDGEVAULT_TLS_KEY: /certs/edge-node-1.key, EDGEVAULT_MAX_PER_CLIENT: "${EDGEVAULT_MAX_PER_CLIENT:-64}", EDGEVAULT_MAX_CONNECTIONS: "${EDGEVAULT_MAX_CONNECTIONS:-128}", EDGEVAULT_MAX_FILE_BYTES: "${EDGEVAULT_MAX_FILE_BYTES:-1073741824}", EDGEVAULT_FILE_ACCESS_TOKEN: "${EDGEVAULT_FILE_ACCESS_TOKEN}", EDGEVAULT_REPLICATION_TOKEN: "${EDGEVAULT_REPLICATION_TOKEN}" }
+    volumes: [./edge-data/node-1:/data, ./edge-certificates/edge-node-1:/certs:ro]
+    ports: ["127.0.0.1:7101:7100", "127.0.0.1:9101:9100"]
+    deploy: { resources: { limits: { memory: 256M } } }
+  edge-node-2:
+    <<: *edge
+    environment: { EDGEVAULT_LISTEN: "0.0.0.0:7100", EDGEVAULT_METRICS_LISTEN: "0.0.0.0:9100", EDGEVAULT_STORAGE_ROOT: /data, EDGEVAULT_TLS_CERT: /certs/edge-node-2.crt, EDGEVAULT_TLS_KEY: /certs/edge-node-2.key, EDGEVAULT_MAX_PER_CLIENT: "${EDGEVAULT_MAX_PER_CLIENT:-64}", EDGEVAULT_MAX_CONNECTIONS: "${EDGEVAULT_MAX_CONNECTIONS:-128}", EDGEVAULT_MAX_FILE_BYTES: "${EDGEVAULT_MAX_FILE_BYTES:-1073741824}", EDGEVAULT_FILE_ACCESS_TOKEN: "${EDGEVAULT_FILE_ACCESS_TOKEN}", EDGEVAULT_REPLICATION_TOKEN: "${EDGEVAULT_REPLICATION_TOKEN}" }
+    volumes: [./edge-data/node-2:/data, ./edge-certificates/edge-node-2:/certs:ro]
+    ports: ["127.0.0.1:7102:7100", "127.0.0.1:9102:9100"]
+  edge-node-3:
+    <<: *edge
+    environment: { EDGEVAULT_LISTEN: "0.0.0.0:7100", EDGEVAULT_METRICS_LISTEN: "0.0.0.0:9100", EDGEVAULT_STORAGE_ROOT: /data, EDGEVAULT_TLS_CERT: /certs/edge-node-3.crt, EDGEVAULT_TLS_KEY: /certs/edge-node-3.key, EDGEVAULT_MAX_PER_CLIENT: "${EDGEVAULT_MAX_PER_CLIENT:-64}", EDGEVAULT_MAX_CONNECTIONS: "${EDGEVAULT_MAX_CONNECTIONS:-128}", EDGEVAULT_MAX_FILE_BYTES: "${EDGEVAULT_MAX_FILE_BYTES:-1073741824}", EDGEVAULT_FILE_ACCESS_TOKEN: "${EDGEVAULT_FILE_ACCESS_TOKEN}", EDGEVAULT_REPLICATION_TOKEN: "${EDGEVAULT_REPLICATION_TOKEN}" }
+    volumes: [./edge-data/node-3:/data, ./edge-certificates/edge-node-3:/certs:ro]
+    ports: ["127.0.0.1:7103:7100", "127.0.0.1:9103:9100"]
+  node-agent-1: &agent
+    user: "${LOCAL_UID:-10001}"
+    image: python:3.12-slim
+    depends_on: { control-plane: { condition: service_healthy }, edge-node-1: { condition: service_started } }
+    environment: { EDGEVAULT_CONTROL_URL: http://control-plane:8000, EDGEVAULT_AGENT_TOKEN: "${EDGEVAULT_AGENT_TOKEN}", EDGEVAULT_NODE_KEY: edge-node-1, EDGEVAULT_NODE_HOST: edge-node-1, EDGEVAULT_CERT_PATH: /certs/edge-node-1.crt, EDGEVAULT_KEY_PATH: /certs/edge-node-1.key }
+    volumes: [./scripts/node_agent.py:/app/node_agent.py:ro, ./edge-certificates/edge-node-1:/certs, ./edge-certificates/staging/edge-node-1:/certs/staging/edge-node-1:ro, ./edge-data/node-1:/data]
+    command: ["python", "/app/node_agent.py"]
+  node-agent-2:
+    <<: *agent
+    depends_on: { control-plane: { condition: service_healthy }, edge-node-2: { condition: service_started } }
+    environment: { EDGEVAULT_CONTROL_URL: http://control-plane:8000, EDGEVAULT_AGENT_TOKEN: "${EDGEVAULT_AGENT_TOKEN}", EDGEVAULT_NODE_KEY: edge-node-2, EDGEVAULT_NODE_HOST: edge-node-2, EDGEVAULT_CERT_PATH: /certs/edge-node-2.crt, EDGEVAULT_KEY_PATH: /certs/edge-node-2.key }
+    volumes: [./scripts/node_agent.py:/app/node_agent.py:ro, ./edge-certificates/edge-node-2:/certs, ./edge-certificates/staging/edge-node-2:/certs/staging/edge-node-2:ro, ./edge-data/node-2:/data]
+  node-agent-3:
+    <<: *agent
+    depends_on: { control-plane: { condition: service_healthy }, edge-node-3: { condition: service_started } }
+    environment: { EDGEVAULT_CONTROL_URL: http://control-plane:8000, EDGEVAULT_AGENT_TOKEN: "${EDGEVAULT_AGENT_TOKEN}", EDGEVAULT_NODE_KEY: edge-node-3, EDGEVAULT_NODE_HOST: edge-node-3, EDGEVAULT_CERT_PATH: /certs/edge-node-3.crt, EDGEVAULT_KEY_PATH: /certs/edge-node-3.key }
+    volumes: [./scripts/node_agent.py:/app/node_agent.py:ro, ./edge-certificates/edge-node-3:/certs, ./edge-certificates/staging/edge-node-3:/certs/staging/edge-node-3:ro, ./edge-data/node-3:/data]
+  router:
+    user: "${LOCAL_UID:-10001}"
+    build: ./services/router
+    depends_on: { control-plane: { condition: service_healthy }, edge-node-1: { condition: service_started }, edge-node-2: { condition: service_started }, edge-node-3: { condition: service_started } }
+    environment: { EDGEVAULT_CONTROL_URL: http://control-plane:8000, EDGEVAULT_AGENT_TOKEN: "${EDGEVAULT_AGENT_TOKEN}", EDGEVAULT_TLS_CERT: /certs/edgevault-router.crt, EDGEVAULT_TLS_KEY: /certs/edgevault-router.key, EDGEVAULT_CA_CERT: /certs/ca.crt }
+    volumes: [./edge-certificates/edgevault-router:/certs:ro]
+    ports: ["127.0.0.1:7200:7200"]
+    deploy: { resources: { limits: { memory: 384M } } }
+  dashboard:
+    build: ./dashboard
+    environment: { CONTROL_PLANE_URL: "http://control-plane:8000" }
+    depends_on: { control-plane: { condition: service_healthy } }
+    ports: ["127.0.0.1:3000:3000"]
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    volumes: [./prometheus:/etc/prometheus:ro, prometheus-data:/prometheus]
+    ports: ["127.0.0.1:9090:9090"]
+    deploy: { resources: { limits: { memory: 256M } } }
+  grafana:
+    image: grafana/grafana:11.5.1
+    depends_on: [prometheus]
+    environment: { GF_SECURITY_ADMIN_USER: admin, GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?run bootstrap}" }
+    ports: ["127.0.0.1:3001:3000"]
+    volumes: [grafana-data:/var/lib/grafana, ./grafana/provisioning:/etc/grafana/provisioning:ro, ./grafana/dashboards:/var/lib/edgevault:ro]
+    deploy: { resources: { limits: { memory: 256M } } }
+volumes: { postgres-data: {}, redis-data: {}, prometheus-data: {}, grafana-data: {} }

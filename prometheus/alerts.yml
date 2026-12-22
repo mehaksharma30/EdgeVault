@@ -1,0 +1,38 @@
+groups:
+  - name: fleet
+    rules:
+      - alert: EdgeVaultTargetDown
+        expr: 'up{job=~"edgevault-.*"} == 0'
+        for: 15s
+        labels: { severity: critical }
+        annotations: { summary: "EdgeVault TargetDown on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }
+      - alert: EdgeVaultDrift
+        expr: 'edgevault_drift > 0'
+        for: 30s
+        labels: { severity: warning }
+        annotations: { summary: "EdgeVault Drift on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }
+      - alert: EdgeVaultMissingReplica
+        expr: 'edgevault_unverified_replicas > 0'
+        for: 30s
+        labels: { severity: critical }
+        annotations: { summary: "EdgeVault MissingReplica on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }
+      - alert: EdgeVaultExpiry
+        expr: 'edgevault_expiry_seconds >= 0 and edgevault_expiry_seconds < 604800'
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "EdgeVault Expiry on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }
+      - alert: EdgeVaultCacheDown
+        expr: 'edgevault_redis_up == 0'
+        for: 15s
+        labels: { severity: warning }
+        annotations: { summary: "EdgeVault CacheDown on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }
+      - alert: EdgeVaultTransferErrors
+        expr: 'sum(rate(edgevault_transfer_failure_total[2m])) > 1'
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "EdgeVault TransferErrors on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }
+      - alert: EdgeVaultStaleHeartbeat
+        expr: 'edgevault_unavailable > 0'
+        for: 30s
+        labels: { severity: warning }
+        annotations: { summary: "EdgeVault StaleHeartbeat on {{ $labels.instance }}", description: "Check the fleet runbook and affected service logs." }

@@ -1,0 +1,16 @@
+{
+  "clients": 20,
+  "requests": 300,
+  "successful": 300,
+  "failed": 0,
+  "elapsed_seconds": 0.4267197079025209,
+  "requests_per_second": 703.037601601779,
+  "bytes_transferred": 9000,
+  "throughput_bytes_per_second": 21091.12804805337,
+  "latency_ms": {
+    "p50": 23.61512486822903,
+    "p95": 68.17487510852516,
+    "p99": 75.4928330425173,
+    "mean": 26.851120692833018
+  }
+}

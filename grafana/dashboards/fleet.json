@@ -1,0 +1,222 @@
+{
+  "title": "EdgeVault • Fleet operations",
+  "uid": "edgevault-fleet",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "TLS delivery · bytes/s",
+      "type": "timeseries",
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(edgevault_bytes_transferred_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "API p95 · ms",
+      "type": "timeseries",
+      "id": 2,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(edgevault_api_seconds_bucket[2m])))*1000",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Active connections",
+      "type": "timeseries",
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "sum(edgevault_active_connections)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Cache hits/s",
+      "type": "timeseries",
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(edgevault_control_cache_hits_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Unverified replicas",
+      "type": "timeseries",
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "edgevault_unverified_replicas",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Nodes with drift",
+      "type": "timeseries",
+      "id": 6,
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "edgevault_drift",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Earliest active expiry · days",
+      "type": "timeseries",
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "(edgevault_expiry_seconds >= 0)/86400",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Edge failures/s",
+      "type": "timeseries",
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(edgevault_transfer_failure_total[1m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Cache misses/s",
+      "type": "timeseries",
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "rate(edgevault_control_cache_misses_total[1m])",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Runtime version",
+      "type": "timeseries",
+      "id": 10,
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "edgevault"
+      },
+      "targets": [
+        {
+          "expr": "edgevault_runtime_config_version",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

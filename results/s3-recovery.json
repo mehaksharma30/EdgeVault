@@ -1,0 +1,20 @@
+{
+  "environment": "Isolated Compose project with Moto HTTP S3 emulator",
+  "repairs": [
+    {
+      "source": "edge-node-1",
+      "target": "edge-node-3"
+    },
+    {
+      "source": "edge-node-1",
+      "target": "edge-node-2"
+    },
+    {
+      "source": "s3",
+      "target": "edge-node-1"
+    }
+  ],
+  "replicas_restored": 3,
+  "bytes": 65536,
+  "sha256": "430df7664cb30c24680716019655eaeee95ec2f8c9a70e4796422753d71b1e29"
+}

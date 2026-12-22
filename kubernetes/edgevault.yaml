@@ -1,0 +1,538 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: staging}
+spec:
+  accessModes: [ReadWriteMany]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: control-plane}
+spec:
+  selector: {app: control-plane}
+  ports:
+    - {name: tcp-8000, port: 8000}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: control-plane}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: control-plane}}
+  template:
+    metadata: {labels: {app: control-plane}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: init-staging
+          image: busybox:1.37
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          volumeMounts:
+            - {name: staging, mountPath: /staging}
+          command: ["mkdir","-p","/staging/edge-node-1","/staging/edge-node-2","/staging/edge-node-3"]
+      containers:
+        - name: api
+          image: edgevault/control-plane:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 1024Mi}
+          readinessProbe: {tcpSocket: {port: 8000}, periodSeconds: 5}
+          volumeMounts:
+            - {name: ca, mountPath: /certs/ca.crt, subPath: ca.crt, readOnly: true}
+            - {name: staging, mountPath: /certs/staging}
+          envFrom: [{secretRef: {name: edgevault-runtime}}]
+      volumes:
+        - {name: ca, configMap: {name: edgevault-ca}}
+        - {name: staging, persistentVolumeClaim: {claimName: staging}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: edge-node-1}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: edge-node-1}
+spec:
+  selector: {app: edge-node-1}
+  ports:
+    - {name: tcp-7100, port: 7100}
+    - {name: tcp-9100, port: 9100}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: edge-node-1}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: edge-node-1}}
+  template:
+    metadata: {labels: {app: edge-node-1}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: seed
+          image: busybox:1.37
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: seed, mountPath: /seed}
+          command: ["sh","-ec","umask 077 && mkdir -p /data/tls/staging/edge-node-1 && cp -n /seed/* /data/tls/"]
+      containers:
+        - name: edge
+          image: edgevault/edge-node:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 7100}, periodSeconds: 5}
+          env:
+            - {name: EDGEVAULT_TLS_CERT, value: "/certs/edge-node-1.crt"}
+            - {name: EDGEVAULT_TLS_KEY, value: "/certs/edge-node-1.key"}
+            - {name: EDGEVAULT_LISTEN, value: "0.0.0.0:7100"}
+            - {name: EDGEVAULT_METRICS_LISTEN, value: "0.0.0.0:9100"}
+            - {name: EDGEVAULT_STORAGE_ROOT, value: "/data"}
+            - {name: EDGEVAULT_FILE_ACCESS_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_FILE_ACCESS_TOKEN}}}
+            - {name: EDGEVAULT_REPLICATION_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_REPLICATION_TOKEN}}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /certs, subPath: tls, readOnly: true}
+        - name: agent
+          image: python:3.12-slim
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 128Mi}
+          env:
+            - {name: EDGEVAULT_AGENT_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_AGENT_TOKEN}}}
+            - {name: EDGEVAULT_CONTROL_URL, value: "http://control-plane:8000"}
+            - {name: EDGEVAULT_NODE_KEY, value: "edge-node-1"}
+            - {name: EDGEVAULT_NODE_HOST, value: "127.0.0.1"}
+            - {name: EDGEVAULT_CERT_PATH, value: "/certs/edge-node-1.crt"}
+            - {name: EDGEVAULT_KEY_PATH, value: "/certs/edge-node-1.key"}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /certs, subPath: tls}
+            - {name: agent, mountPath: /app}
+            - {name: staging, mountPath: /certs/staging/edge-node-1, subPath: edge-node-1, readOnly: true}
+          command: ["python","/app/node_agent.py"]
+      volumes:
+        - {name: seed, secret: {secretName: edge-node-1, defaultMode: 288}}
+        - {name: data, persistentVolumeClaim: {claimName: edge-node-1}}
+        - {name: agent, configMap: {name: edgevault-agent}}
+        - {name: staging, persistentVolumeClaim: {claimName: staging}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: edge-node-2}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: edge-node-2}
+spec:
+  selector: {app: edge-node-2}
+  ports:
+    - {name: tcp-7100, port: 7100}
+    - {name: tcp-9100, port: 9100}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: edge-node-2}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: edge-node-2}}
+  template:
+    metadata: {labels: {app: edge-node-2}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: seed
+          image: busybox:1.37
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: seed, mountPath: /seed}
+          command: ["sh","-ec","umask 077 && mkdir -p /data/tls/staging/edge-node-2 && cp -n /seed/* /data/tls/"]
+      containers:
+        - name: edge
+          image: edgevault/edge-node:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 7100}, periodSeconds: 5}
+          env:
+            - {name: EDGEVAULT_TLS_CERT, value: "/certs/edge-node-2.crt"}
+            - {name: EDGEVAULT_TLS_KEY, value: "/certs/edge-node-2.key"}
+            - {name: EDGEVAULT_LISTEN, value: "0.0.0.0:7100"}
+            - {name: EDGEVAULT_METRICS_LISTEN, value: "0.0.0.0:9100"}
+            - {name: EDGEVAULT_STORAGE_ROOT, value: "/data"}
+            - {name: EDGEVAULT_FILE_ACCESS_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_FILE_ACCESS_TOKEN}}}
+            - {name: EDGEVAULT_REPLICATION_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_REPLICATION_TOKEN}}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /certs, subPath: tls, readOnly: true}
+        - name: agent
+          image: python:3.12-slim
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 128Mi}
+          env:
+            - {name: EDGEVAULT_AGENT_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_AGENT_TOKEN}}}
+            - {name: EDGEVAULT_CONTROL_URL, value: "http://control-plane:8000"}
+            - {name: EDGEVAULT_NODE_KEY, value: "edge-node-2"}
+            - {name: EDGEVAULT_NODE_HOST, value: "127.0.0.1"}
+            - {name: EDGEVAULT_CERT_PATH, value: "/certs/edge-node-2.crt"}
+            - {name: EDGEVAULT_KEY_PATH, value: "/certs/edge-node-2.key"}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /certs, subPath: tls}
+            - {name: agent, mountPath: /app}
+            - {name: staging, mountPath: /certs/staging/edge-node-2, subPath: edge-node-2, readOnly: true}
+          command: ["python","/app/node_agent.py"]
+      volumes:
+        - {name: seed, secret: {secretName: edge-node-2, defaultMode: 288}}
+        - {name: data, persistentVolumeClaim: {claimName: edge-node-2}}
+        - {name: agent, configMap: {name: edgevault-agent}}
+        - {name: staging, persistentVolumeClaim: {claimName: staging}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: edge-node-3}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: edge-node-3}
+spec:
+  selector: {app: edge-node-3}
+  ports:
+    - {name: tcp-7100, port: 7100}
+    - {name: tcp-9100, port: 9100}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: edge-node-3}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: edge-node-3}}
+  template:
+    metadata: {labels: {app: edge-node-3}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: seed
+          image: busybox:1.37
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: seed, mountPath: /seed}
+          command: ["sh","-ec","umask 077 && mkdir -p /data/tls/staging/edge-node-3 && cp -n /seed/* /data/tls/"]
+      containers:
+        - name: edge
+          image: edgevault/edge-node:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 7100}, periodSeconds: 5}
+          env:
+            - {name: EDGEVAULT_TLS_CERT, value: "/certs/edge-node-3.crt"}
+            - {name: EDGEVAULT_TLS_KEY, value: "/certs/edge-node-3.key"}
+            - {name: EDGEVAULT_LISTEN, value: "0.0.0.0:7100"}
+            - {name: EDGEVAULT_METRICS_LISTEN, value: "0.0.0.0:9100"}
+            - {name: EDGEVAULT_STORAGE_ROOT, value: "/data"}
+            - {name: EDGEVAULT_FILE_ACCESS_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_FILE_ACCESS_TOKEN}}}
+            - {name: EDGEVAULT_REPLICATION_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_REPLICATION_TOKEN}}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /certs, subPath: tls, readOnly: true}
+        - name: agent
+          image: python:3.12-slim
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 128Mi}
+          env:
+            - {name: EDGEVAULT_AGENT_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_AGENT_TOKEN}}}
+            - {name: EDGEVAULT_CONTROL_URL, value: "http://control-plane:8000"}
+            - {name: EDGEVAULT_NODE_KEY, value: "edge-node-3"}
+            - {name: EDGEVAULT_NODE_HOST, value: "127.0.0.1"}
+            - {name: EDGEVAULT_CERT_PATH, value: "/certs/edge-node-3.crt"}
+            - {name: EDGEVAULT_KEY_PATH, value: "/certs/edge-node-3.key"}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /certs, subPath: tls}
+            - {name: agent, mountPath: /app}
+            - {name: staging, mountPath: /certs/staging/edge-node-3, subPath: edge-node-3, readOnly: true}
+          command: ["python","/app/node_agent.py"]
+      volumes:
+        - {name: seed, secret: {secretName: edge-node-3, defaultMode: 288}}
+        - {name: data, persistentVolumeClaim: {claimName: edge-node-3}}
+        - {name: agent, configMap: {name: edgevault-agent}}
+        - {name: staging, persistentVolumeClaim: {claimName: staging}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: router}
+spec:
+  selector: {app: router}
+  ports:
+    - {name: tcp-7200, port: 7200}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: router}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: router}}
+  template:
+    metadata: {labels: {app: router}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: router
+          image: edgevault/router:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 10001}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 7200}, periodSeconds: 5}
+          env:
+            - {name: EDGEVAULT_AGENT_TOKEN, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: EDGEVAULT_AGENT_TOKEN}}}
+            - {name: EDGEVAULT_CONTROL_URL, value: "http://control-plane:8000"}
+            - {name: EDGEVAULT_TLS_CERT, value: "/certs/edgevault-router.crt"}
+            - {name: EDGEVAULT_TLS_KEY, value: "/certs/edgevault-router.key"}
+            - {name: EDGEVAULT_CA_CERT, value: "/certs/ca.crt"}
+          volumeMounts:
+            - {name: seed, mountPath: /certs, readOnly: true}
+      volumes:
+        - {name: seed, secret: {secretName: edgevault-router, defaultMode: 288}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: dashboard}
+spec:
+  selector: {app: dashboard}
+  ports:
+    - {name: tcp-3000, port: 3000}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dashboard}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: dashboard}}
+  template:
+    metadata: {labels: {app: dashboard}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: console
+          image: edgevault/dashboard:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 1000}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 3000}, periodSeconds: 5}
+          env:
+            - {name: CONTROL_PLANE_URL, value: "http://control-plane:8000"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis}
+spec:
+  selector: {app: redis}
+  ports:
+    - {name: tcp-6379, port: 6379}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: redis}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: cache
+          image: redis:7-alpine
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 999}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 160Mi}
+          readinessProbe: {tcpSocket: {port: 6379}, periodSeconds: 5}
+          command: ["redis-server","--save","","--maxmemory","64mb","--maxmemory-policy","allkeys-lru"]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: postgres}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres}
+spec:
+  selector: {app: postgres}
+  ports:
+    - {name: tcp-5432, port: 5432}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: database
+          image: postgres:16-alpine
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 70}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 768Mi}
+          readinessProbe: {tcpSocket: {port: 5432}, periodSeconds: 5}
+          env:
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: POSTGRES_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: POSTGRES_PASSWORD}}}
+            - {name: POSTGRES_DB, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: POSTGRES_DB}}}
+            - {name: PGDATA, value: "/var/lib/postgresql/data/pgdata"}
+          volumeMounts:
+            - {name: db, mountPath: /var/lib/postgresql/data}
+            - {name: schema, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - {name: db, persistentVolumeClaim: {claimName: postgres}}
+        - {name: schema, configMap: {name: edgevault-schema}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: prometheus}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus}
+spec:
+  selector: {app: prometheus}
+  ports:
+    - {name: tcp-9090, port: 9090}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: prometheus}}
+  template:
+    metadata: {labels: {app: prometheus}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: metrics
+          image: prom/prometheus:v3.2.1
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 65534}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 9090}, periodSeconds: 5}
+          volumeMounts:
+            - {name: prometheus, mountPath: /etc/prometheus}
+            - {name: tsdb, mountPath: /prometheus}
+      volumes:
+        - {name: prometheus, configMap: {name: prometheus}}
+        - {name: tsdb, persistentVolumeClaim: {claimName: prometheus}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: grafana}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana}
+spec:
+  selector: {app: grafana}
+  ports:
+    - {name: tcp-3000, port: 3000}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.5.1
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}, runAsUser: 472}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 3000}, periodSeconds: 5}
+          env:
+            - {name: GF_SECURITY_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: edgevault-runtime, key: GRAFANA_ADMIN_PASSWORD}}}
+          volumeMounts:
+            - {name: panels, mountPath: /var/lib/edgevault}
+            - {name: provider, mountPath: /etc/grafana/provisioning/dashboards}
+            - {name: sources, mountPath: /etc/grafana/provisioning/datasources}
+            - {name: db, mountPath: /var/lib/grafana}
+      volumes:
+        - {name: panels, configMap: {name: panels}}
+        - {name: provider, configMap: {name: provider}}
+        - {name: sources, configMap: {name: sources}}
+        - {name: db, persistentVolumeClaim: {claimName: grafana}}

@@ -1,0 +1,26 @@
+# Temporary loopback-only capacity profile for scripts/exercise.py.
+services:
+  edge-node-1:
+    environment:
+      EDGEVAULT_MAX_CONNECTIONS: "420"
+      EDGEVAULT_MAX_PER_CLIENT: "380"
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+  edge-node-2:
+    environment:
+      EDGEVAULT_MAX_CONNECTIONS: "420"
+      EDGEVAULT_MAX_PER_CLIENT: "380"
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+  edge-node-3:
+    environment:
+      EDGEVAULT_MAX_CONNECTIONS: "420"
+      EDGEVAULT_MAX_PER_CLIENT: "380"
+    deploy:
+      resources:
+        limits:
+          memory: 640M

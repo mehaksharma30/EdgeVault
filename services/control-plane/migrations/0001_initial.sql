@@ -1,0 +1,7 @@
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE TABLE edge_nodes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), node_key varchar(128) UNIQUE NOT NULL, region varchar(64) NOT NULL, draining boolean NOT NULL DEFAULT false, config_version integer NOT NULL DEFAULT 0 CHECK (config_version >= 0), certificate_version integer NOT NULL DEFAULT 0 CHECK (certificate_version >= 0), last_heartbeat timestamptz);
+CREATE TABLE node_heartbeats (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), node_id uuid NOT NULL REFERENCES edge_nodes(id) ON DELETE CASCADE, recorded_at timestamptz NOT NULL DEFAULT now(), active_connections integer NOT NULL CHECK (active_connections >= 0));
+CREATE INDEX node_heartbeats_node_recorded_idx ON node_heartbeats(node_id, recorded_at DESC);
+CREATE TABLE certificates (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), fingerprint_sha256 char(64) UNIQUE NOT NULL, subject varchar(512) NOT NULL, issuer varchar(512) NOT NULL, san_json text NOT NULL DEFAULT '[]', not_before timestamptz NOT NULL, not_after timestamptz NOT NULL, version integer NOT NULL CHECK (version > 0), lifecycle_state varchar(32) NOT NULL DEFAULT 'pending', CHECK (not_after > not_before));
+CREATE INDEX certificates_expiration_idx ON certificates(not_after);
+CREATE TABLE configuration_versions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), version integer UNIQUE NOT NULL CHECK (version > 0), content_json text NOT NULL, checksum_sha256 char(64) UNIQUE NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
